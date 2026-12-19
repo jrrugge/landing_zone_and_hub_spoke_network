@@ -273,20 +273,20 @@ locals {
 }
 
 #One-time imports
-import {
-  to = aws_s3_bucket.cloudtrail
-  id = local.trail_bucket
-}
+#import {
+#  to = aws_s3_bucket.cloudtrail
+#  id = local.trail_bucket
+#}
 
-import {
-  to = aws_s3_bucket_policy.cloudtrail
-  id = local.trail_bucket
-}
+#import {
+#  to = aws_s3_bucket_policy.cloudtrail
+#  id = local.trail_bucket
+#}
 
-import {
-  to = aws_cloudtrail.org
-  id = local.trail_arn
-}
+#import {
+#  to = aws_cloudtrail.org
+#  id = local.trail_arn
+#}
 
 #log bucket
 resource "aws_s3_bucket" "cloudtrail" {

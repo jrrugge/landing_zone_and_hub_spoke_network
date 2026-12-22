@@ -12,43 +12,6 @@ provider "aws" {
 #reads which account TF is working in, to check the switch worked before build
 data "aws_caller_identity" "current" {}
 
-moved {
-  from = aws_vpc.hub
-  to   = aws_vpc.hub_vpc
-}
-moved {
-  from = aws_subnet.public_a
-  to   = aws_subnet.hub_public_a
-}
-moved {
-  from = aws_subnet.public_b
-  to   = aws_subnet.hub_public_b
-}
-moved {
-  from = aws_subnet.tgw_a
-  to   = aws_subnet.hub_tgw_a
-}
-moved {
-  from = aws_subnet.tgw_b
-  to   = aws_subnet.hub_tgw_b
-}
-moved {
-  from = aws_internet_gateway.hub
-  to   = aws_internet_gateway.hub_igw
-}
-moved {
-  from = aws_route_table.public
-  to   = aws_route_table.hub_public_rt
-}
-moved {
-  from = aws_route_table_association.public_a
-  to   = aws_route_table_association.hub_public_a
-}
-moved {
-  from = aws_route_table_association.public_b
-  to   = aws_route_table_association.hub_public_b
-}
-
 #Hub VPC
 
 resource "aws_vpc" "hub_vpc" {
@@ -103,6 +66,15 @@ resource "aws_route_table" "hub_public_rt" {
     gateway_id = aws_internet_gateway.hub_igw.id
   }
 
+   # Coming back: replies to Prod and Dev (any 10.x address) go to the Transit Gateway
+  route {
+    cidr_block         = "10.0.0.0/8"
+    transit_gateway_id = aws_ec2_transit_gateway.hub_tgw.id
+  }
+
+  # Attach the hub to the Transit Gateway first. AWS rejects the route otherwise.
+  depends_on = [aws_ec2_transit_gateway_vpc_attachment.hub_tgw_attach]
+
   tags = { Name = "hub-public-rt" }
 }
 
@@ -116,7 +88,7 @@ resource "aws_route_table_association" "hub_public_b" {
   route_table_id = aws_route_table.hub_public_rt.id
 }
 
-#NAT gateway ----------------
+#NAT gateway
 
 # Public IP address for the NAT gateway
 resource "aws_eip" "hub_nat_a_eip" {
@@ -155,3 +127,81 @@ resource "aws_route_table_association" "hub_tgw_b" {
   route_table_id = aws_route_table.hub_tgw_rt.id
 }
 
+#Transit Gateway
+
+# The central router that connects the hub, Prod and Dev
+resource "aws_ec2_transit_gateway" "hub_tgw" {
+  description                     = "Hub transit gateway"
+  default_route_table_association = "disable"
+  default_route_table_propagation = "disable"
+  auto_accept_shared_attachments  = "enable"
+  tags                            = { Name = "hub-tgw" }
+}
+
+# Connects the hub VPC to the Transit Gateway, through the two TGW subnets
+resource "aws_ec2_transit_gateway_vpc_attachment" "hub_tgw_attach" {
+  transit_gateway_id = aws_ec2_transit_gateway.hub_tgw.id
+  vpc_id             = aws_vpc.hub_vpc.id
+  subnet_ids         = [aws_subnet.hub_tgw_a.id, aws_subnet.hub_tgw_b.id]
+
+  transit_gateway_default_route_table_association = false
+  transit_gateway_default_route_table_propagation = false
+
+  tags = { Name = "hub-tgw-attach" }
+}
+
+#RAM share
+
+# A share inside the organization only
+resource "aws_ram_resource_share" "hub_tgw_share" {
+  name                      = "hub-tgw-share"
+  allow_external_principals = false
+  tags                      = { Name = "hub-tgw-share" }
+}
+
+# What is shared: the Transit Gateway
+resource "aws_ram_resource_association" "hub_tgw" {
+  resource_share_arn = aws_ram_resource_share.hub_tgw_share.arn
+  resource_arn       = aws_ec2_transit_gateway.hub_tgw.arn
+}
+
+# Who it is shared with: every account in the Workloads OU
+resource "aws_ram_principal_association" "workloads_ou" {
+  resource_share_arn = aws_ram_resource_share.hub_tgw_share.arn
+  principal          = var.workloads_ou_arn
+}
+
+#Transit Gateway route tables
+
+# spoke-rt: the rules for traffic coming FROM Prod and Dev
+resource "aws_ec2_transit_gateway_route_table" "spoke_rt" {
+  transit_gateway_id = aws_ec2_transit_gateway.hub_tgw.id
+  tags               = { Name = "spoke-rt" }
+}
+
+# hub-rt: the rules for traffic coming FROM the hub (replies going back to a spoke)
+resource "aws_ec2_transit_gateway_route_table" "hub_rt" {
+  transit_gateway_id = aws_ec2_transit_gateway.hub_tgw.id
+  tags               = { Name = "hub-rt" }
+}
+
+# The hub's attachment follows hub-rt's rules
+resource "aws_ec2_transit_gateway_route_table_association" "hub_tgw_attach" {
+  transit_gateway_attachment_id  = aws_ec2_transit_gateway_vpc_attachment.hub_tgw_attach.id
+  transit_gateway_route_table_id = aws_ec2_transit_gateway_route_table.hub_rt.id
+}
+
+# spoke-rt rule 1: internet traffic from a spoke goes to the hub (and on to the NAT)
+resource "aws_ec2_transit_gateway_route" "spoke_rt_to_hub" {
+  destination_cidr_block         = "0.0.0.0/0"
+  transit_gateway_attachment_id  = aws_ec2_transit_gateway_vpc_attachment.hub_tgw_attach.id
+  transit_gateway_route_table_id = aws_ec2_transit_gateway_route_table.spoke_rt.id
+}
+
+# spoke-rt rule 2: traffic for any internal address is dropped, so Prod can't reach Dev.
+# The more specific 10.0.0.0/8 wins over 0.0.0.0/0, so internet traffic is unaffected
+resource "aws_ec2_transit_gateway_route" "spoke_rt_blackhole" {
+  destination_cidr_block         = "10.0.0.0/8"
+  blackhole                      = true
+  transit_gateway_route_table_id = aws_ec2_transit_gateway_route_table.spoke_rt.id
+}

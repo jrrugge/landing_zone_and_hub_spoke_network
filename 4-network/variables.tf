@@ -9,3 +9,9 @@ variable "network_account_id" {
   type        = string
   default     = "768728890188"
 }
+
+variable "workloads_ou_arn" {
+  description = "Workloads OU (holds Prod and Dev). The Transit Gateway is shared with every account in it"
+  type        = string
+  default     = "arn:aws:organizations::529088292338:ou/o-hqevq91ec9/ou-f6xr-hfo6y1we"
+}

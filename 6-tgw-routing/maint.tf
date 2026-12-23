@@ -77,3 +77,18 @@ resource "aws_ec2_transit_gateway_route_table_propagation" "dev" {
   transit_gateway_attachment_id  = data.terraform_remote_state.dev.outputs.dev_tgw_attach_id
   transit_gateway_route_table_id = data.terraform_remote_state.network.outputs.hub_rt_id
 }
+
+#name spoke attachments in network accounts
+#tags set in the Prod and Dev accounts won't show up here
+
+resource "aws_ec2_tag" "prod_attach_name" {
+  resource_id = data.terraform_remote_state.prod.outputs.prod_tgw_attach_id
+  key         = "Name"
+  value       = "prod-tgw-attach"
+}
+
+resource "aws_ec2_tag" "dev_attach_name" {
+  resource_id = data.terraform_remote_state.dev.outputs.dev_tgw_attach_id
+  key         = "Name"
+  value       = "dev-tgw-attach"
+}

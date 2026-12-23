@@ -4,11 +4,11 @@ output "deployed_account_id" {
 }
 
 output "prod_tgw_attach_id" {
-  description = "ID of Prod's Transit Gateway attachment. 4-network uses it to route to Prod"
-  value       = aws_ec2_transit_gateway_vpc_attachment.prod_tgw_attach.id
+  description = "ID of Prod's Transit Gateway attachment. 6-tgw-routing uses it"
+  value       = module.spoke.tgw_attach_id
 }
 
 output "prod_app_a_private_ip" {
   description = "Private IP of the Prod test instance"
-  value       = aws_instance.prod_app_a.private_ip
+  value       = module.spoke.app_private_ip
 }

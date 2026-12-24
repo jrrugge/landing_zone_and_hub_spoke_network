@@ -76,10 +76,13 @@ jobs:
           role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Apply each network layer, in order
+      # Each layer: save its plan to a file, then apply exactly that plan.
+      # Planned one layer at a time, so later layers see the real IDs from earlier ones.
+      - name: Plan and apply each network layer, in order
         run: |
           for layer in ${LAYERS}; do
             echo "=== ${layer}"
             terraform -chdir="${layer}" init -input=false
-            terraform -chdir="${layer}" apply -input=false -auto-approve
+            terraform -chdir="${layer}" plan -input=false -out=tfplan   # save this layer's plan
+            terraform -chdir="${layer}" apply -input=false tfplan       # apply exactly that plan
           done

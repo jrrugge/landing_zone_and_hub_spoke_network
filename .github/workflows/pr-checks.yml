@@ -1,5 +1,6 @@
 # Runs on every pull request to main.
 # Security scans and code checks first, then a read-only plan of each network layer.
+
 name: PR checks
 
 on:
@@ -14,7 +15,7 @@ env:
   TF_IN_AUTOMATION: "true"
 
 jobs:
-  #Secrets: scan the code and the full git history
+  # 1. Secrets: scan the code and the full git history
   gitleaks:
     name: Gitleaks
     runs-on: ubuntu-latest
@@ -29,7 +30,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  #IaC Misconfigurations: scan the Terraform for security issues
+  # 2. Misconfigurations: scan the Terraform for security issues
   trivy:
     name: Trivy
     runs-on: ubuntu-latest
@@ -51,7 +52,7 @@ jobs:
         with:
           sarif_file: trivy-results.sarif
 
-  #Code quality: format, syntax and lint on every layer
+  # 3. Code quality: format, syntax and lint on every layer
   lint:
     name: Format, validate and lint
     runs-on: ubuntu-latest
@@ -67,14 +68,21 @@ jobs:
 
       - name: Validate and lint each layer
         run: |
+          failed=""   # layers with problems
           for layer in 1-bootstrap 2-organization 3-iam 4-network 5-environments/dev 5-environments/prod 6-tgw-routing; do
             echo "=== ${layer}"
             terraform -chdir="${layer}" init -backend=false -input=false
-            terraform -chdir="${layer}" validate
-            tflint --chdir="${layer}"
+            terraform -chdir="${layer}" validate || failed="${failed} ${layer}"
+            tflint --chdir="${layer}" || failed="${failed} ${layer}"
           done
 
-  #Plan: show what would change, using the read-only role
+          # Checks change nothing, so scan every layer, then report all problems at once
+          if [ -n "${failed}" ]; then
+            echo "Problems found in:${failed}"
+            exit 1
+          fi
+
+  # 4. Plan: show what would change, using the read-only role
   plan:
     name: Plan
     needs: [gitleaks, lint]

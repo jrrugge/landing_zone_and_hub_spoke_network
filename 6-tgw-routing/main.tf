@@ -12,7 +12,7 @@ provider "aws" {
   region = var.region
 
   assume_role {
-    role_arn = "arn:aws:iam::${var.network_account_id}:role/OrganizationAccountAccessRole"
+    role_arn = "arn:aws:iam::${var.network_account_id}:role/${var.member_role_name}"
   }
 }
 

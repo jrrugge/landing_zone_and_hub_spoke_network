@@ -28,6 +28,12 @@ data "terraform_remote_state" "network" {
     key    = "4-network/terraform.tfstate"
     region = "eu-west-2"
   }
+
+  # Placeholders so plans still work before 4-network is built
+  defaults = {
+    spoke_rt_id = "tgw-rtb-not-built-yet"
+    hub_rt_id   = "tgw-rtb-not-built-yet"
+  }
 }
 
 # Prod's attachment ID
@@ -38,6 +44,11 @@ data "terraform_remote_state" "prod" {
     key    = "5-environments/prod/terraform.tfstate"
     region = "eu-west-2"
   }
+
+  # Placeholder so plans still work before Prod is built
+  defaults = {
+    prod_tgw_attach_id = "tgw-attach-not-built-yet"
+  }
 }
 
 # Dev's attachment ID
@@ -47,6 +58,11 @@ data "terraform_remote_state" "dev" {
     bucket = "tf-state-bucket-529088292338"
     key    = "5-environments/dev/terraform.tfstate"
     region = "eu-west-2"
+  }
+
+  # Placeholder so plans still work before Dev is built
+  defaults = {
+    dev_tgw_attach_id = "tgw-attach-not-built-yet"
   }
 }
 

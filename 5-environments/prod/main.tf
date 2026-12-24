@@ -8,9 +8,9 @@ provider "aws" {
   }
 }
 
-# Reads which account Terraform is working in
 data "aws_caller_identity" "current" {}
 
+# Reads which account Terraform is working in
 # Gets the Transit Gateway ID from 4-network's state file
 data "terraform_remote_state" "network" {
   backend = "s3"
@@ -18,6 +18,11 @@ data "terraform_remote_state" "network" {
     bucket = "tf-state-bucket-529088292338"
     key    = "4-network/terraform.tfstate"
     region = "eu-west-2"
+  }
+
+  # Placeholder so plans still work before 4-network is built
+  defaults = {
+    hub_tgw_id = "tgw-not-built-yet"
   }
 }
 

@@ -373,7 +373,7 @@ resource "aws_cloudtrail" "org" {
   enable_log_file_validation    = true
 
   depends_on = [aws_s3_bucket_policy.cloudtrail]
-  
+
   #log all mngnt events - read and write
   advanced_event_selector {
     name = "Management events selector"

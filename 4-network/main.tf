@@ -66,7 +66,7 @@ resource "aws_route_table" "hub_public_rt" {
     gateway_id = aws_internet_gateway.hub_igw.id
   }
 
-   # Coming back: replies to Prod and Dev (any 10.x address) go to the Transit Gateway
+  # Coming back: replies to Prod and Dev (any 10.x address) go to the Transit Gateway
   route {
     cidr_block         = "10.0.0.0/8"
     transit_gateway_id = aws_ec2_transit_gateway.hub_tgw.id

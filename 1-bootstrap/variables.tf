@@ -9,7 +9,7 @@ variable "region" {
 variable "github_repo" {
   description = "GitHub repo (owner/name) allowed to sign in to AWS"
   type        = string
-  default     = "jrrugge/landing_zone_and_hub_spoke_network"
+  default = "jrrugge@198597074/landing_zone_and_hub_spoke_network@1508477472"
 }
 
 variable "network_account_id" {

@@ -132,16 +132,6 @@ resource "aws_organizations_account" "prod" {
 
 #Service Control Policies
 #deny-internet-gateways (in Workloads OU - prod + dev accounts)
-import {
-  to = aws_organizations_policy.deny_internet_gateways
-  id = "p-3ov66ak0"
-}
-
-import {
-  to = aws_organizations_policy_attachment.deny_internet_gateways
-  id = "ou-f6xr-hfo6y1we:p-3ov66ak0"
-}
-
 data "aws_iam_policy_document" "deny_internet_gateways" {
   statement {
     sid       = "DenyDirectInternetAccess"
@@ -163,16 +153,6 @@ resource "aws_organizations_policy_attachment" "deny_internet_gateways" {
 }
 
 #Protect-cloudtrail
-import {
-  to = aws_organizations_policy.protect_cloudtrail
-  id = "p-wf8g9q8o"
-}
-
-import {
-  to = aws_organizations_policy_attachment.protect_cloudtrail
-  id = "r-f6xr:p-wf8g9q8o"
-}
-
 data "aws_iam_policy_document" "protect_cloudtrail" {
   statement {
     sid       = "ProtectCloudTrail"
@@ -194,15 +174,6 @@ resource "aws_organizations_policy_attachment" "protect_cloudtrail" {
 }
 
 #DenyLeaveAndCloseAccount - root
-#import {
-#  to = aws_organizations_policy.deny_leave_and_close
-#  id = "p-wzezn0hy"
-#}
-
-#import {
-#  to = aws_organizations_policy_attachment.deny_leave_and_close
-#  id = "r-f6xr:p-wzezn0hy"
-#}
 
 data "aws_iam_policy_document" "deny_leave_and_close" {
   statement {
@@ -225,10 +196,6 @@ resource "aws_organizations_policy_attachment" "deny_leave_and_close" {
 }
 
 #deny-outside-london (Workloads OU)
-#import {
-#  to = aws_organizations_policy.deny_outside_london
-#  id = "p-0s53ojvo"
-#}
 
 data "aws_iam_policy_document" "deny_outside_london" {
   statement {
@@ -247,7 +214,7 @@ data "aws_iam_policy_document" "deny_outside_london" {
     condition {
       test     = "StringNotEquals"
       variable = "aws:RequestedRegion"
-      values   = ["eu-west-2", "eu-west-1"]
+      values   = var.allowed_regions # London, primary and Ireland (DR)
     }
   }
 }
@@ -273,20 +240,6 @@ locals {
 }
 
 #One-time imports
-#import {
-#  to = aws_s3_bucket.cloudtrail
-#  id = local.trail_bucket
-#}
-
-#import {
-#  to = aws_s3_bucket_policy.cloudtrail
-#  id = local.trail_bucket
-#}
-
-#import {
-#  to = aws_cloudtrail.org
-#  id = local.trail_arn
-#}
 
 #log bucket
 resource "aws_s3_bucket" "cloudtrail" {

@@ -38,7 +38,7 @@ resource "aws_subnet" "tgw_b" {
   tags              = { Name = "${var.env_name}-tgw-b" }
 }
 
-# ---------------- Transit Gateway attachment ----------------
+#TGW attachment
 
 # Connects this VPC to the shared hub Transit Gateway
 resource "aws_ec2_transit_gateway_vpc_attachment" "tgw_attach" {
@@ -48,7 +48,7 @@ resource "aws_ec2_transit_gateway_vpc_attachment" "tgw_attach" {
   tags               = { Name = "${var.env_name}-tgw-attach" }
 }
 
-# ---------------- Private route table ----------------
+#Private route table
 
 # Everything leaving the spoke goes to the Transit Gateway (no internet gateway here)
 resource "aws_route_table" "private_rt" {
@@ -76,7 +76,7 @@ resource "aws_route_table_association" "private_b" {
   route_table_id = aws_route_table.private_rt.id
 }
 
-# ---------------- Security group ----------------
+#Security group
 
 # Ping from any internal network (so a failed spoke-to-spoke ping proves the TGW blocks it)
 resource "aws_security_group" "app_sg" {
@@ -103,7 +103,7 @@ resource "aws_security_group" "app_sg" {
   tags = { Name = "${var.env_name}-app-sg" }
 }
 
-# ---------------- Role for Session Manager ----------------
+#Role for Session Manager
 
 # A role the EC2 instance can use
 resource "aws_iam_role" "ssm_ec2_role" {
@@ -131,19 +131,30 @@ resource "aws_iam_instance_profile" "ssm_ec2_role" {
   role = aws_iam_role.ssm_ec2_role.name
 }
 
-# ---------------- Test instance ----------------
+#Test instance
 
 # Latest Amazon Linux 2023 (SSM agent built in)
 data "aws_ssm_parameter" "al2023" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 }
 
-# Private test server: no public IP, no SSH key, reached through Session Manager
+# Private test server: no public IP, no SSH key, reached only through Session Manager
 resource "aws_instance" "app_a" {
   ami                    = data.aws_ssm_parameter.al2023.value
   instance_type          = "t3.micro"
   subnet_id              = aws_subnet.private_a.id
   vpc_security_group_ids = [aws_security_group.app_sg.id]
   iam_instance_profile   = aws_iam_instance_profile.ssm_ec2_role.name
+
+  #Require IMDSv2: Credentials on the instance can only be read with a session token
+  metadata_options {
+    http_tokens = "required"
+  }
+
+  #Encrypt the disk at rest
+  root_block_device {
+    encrypted = true
+  }
+
   tags                   = { Name = "${var.env_name}-app-a" }
 }

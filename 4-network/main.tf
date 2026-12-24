@@ -5,7 +5,7 @@ provider "aws" {
   # Run as the management account, but deploy into the Network account
   # using the role AWS Organizations creates in every member account.
   assume_role {
-    role_arn = "arn:aws:iam::${var.network_account_id}:role/OrganizationAccountAccessRole"
+    role_arn = "arn:aws:iam::${var.network_account_id}:role/${var.member_role_name}"
   }
 }
 

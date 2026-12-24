@@ -15,3 +15,9 @@ variable "workloads_ou_arn" {
   type        = string
   default     = "arn:aws:organizations::529088292338:ou/o-hqevq91ec9/ou-f6xr-hfo6y1we"
 }
+
+variable "member_role_name" {
+  description = "Role used in the target account. The pipeline sets TerraformPlanRole (read-only) for plans"
+  type        = string
+  default     = "OrganizationAccountAccessRole"
+}

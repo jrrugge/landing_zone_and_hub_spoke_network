@@ -156,5 +156,5 @@ resource "aws_instance" "app_a" {
     encrypted = true
   }
 
-  tags                   = { Name = "${var.env_name}-app-a" }
+  tags = { Name = "${var.env_name}-app-a" }
 }

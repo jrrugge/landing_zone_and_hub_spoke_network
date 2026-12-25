@@ -5,7 +5,12 @@ name: Deploy network
 on:
   push:
     branches: [main]
-  workflow_dispatch:
+    paths: # only deploy when the network code changes; docs and images don't trigger it
+      - "4-network/**"
+      - "5-environments/**"
+      - "6-tgw-routing/**"
+      - "modules/**"
+  workflow_dispatch: # still runnable by hand from the Actions tab
 
 permissions:
   contents: read

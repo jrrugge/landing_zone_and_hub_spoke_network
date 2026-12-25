@@ -95,6 +95,18 @@ The pipeline catching a real mistake on its first run (an unused variable), with
 
 ![First run: TFLint fails, Plan skipped](images/pr-checks-tflint-catch.png)
 
+After a merge, the deploy plans with the read-only role, then waits for a reviewer to approve `production`. Nothing is built until then:
+
+![Deploy network: Plan passed, Apply waiting for review](images/deploy-waiting-approval.png)
+
+The approval is recorded with a comment in the run's history:
+
+![Review pending deployments: production approved with a comment](images/review-deployment-approval.png)
+
+After approval, the pipeline builds the whole network across three accounts in about 7 minutes:
+
+![Deploy network: Plan and Apply both passed](images/deploy-success.png)
+
 ### Security controls and where to find them
 
 | Control | Where |
@@ -195,3 +207,7 @@ blackhole is what keeps the environments apart.
 
 **Tear down** (NAT gateway and attachments cost money by the hour): run the **Destroy network**
 workflow, or destroy by hand in reverse: 6 → prod → dev → 4. Leave layers 1-3 in place.
+
+Destroy is guarded twice: type `destroy` to start it, then approve `production`:
+
+![Destroy network: type destroy to confirm](images/destroy-confirm.png)

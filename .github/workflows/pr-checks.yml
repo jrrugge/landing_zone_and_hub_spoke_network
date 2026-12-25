@@ -51,6 +51,7 @@ jobs:
         uses: github/codeql-action/upload-sarif@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
         with:
           sarif_file: trivy-results.sarif
+          category: trivy # same name as the main scan, so PR results can be compared with main
 
   # 3. Code quality: format, syntax and lint on every layer
   lint:

@@ -8,6 +8,25 @@ Prod and Dev reach the internet through one central hub, and can never reach eac
 
 ---
 
+## Cost
+
+Layers 1-3 cost almost nothing. The network (layers 4-6) is billed **by the hour while it exists**,
+so deploy, test and destroy in one sitting. Approximate London prices; check the
+[AWS Pricing Calculator](https://calculator.aws/) for current rates.
+
+| | Per hour | Per month, left running |
+| --- | --- | --- |
+| 3 Transit Gateway attachments, NAT gateway, public IP, 2 t3.micro | ~$0.25-0.30 | ~$190, plus data |
+| **This lab:** one 2-hour deploy, test and destroy | ~$0.50-1.00 total | |
+
+**Production would cost more:** a NAT gateway per Availability Zone (~$37 a month each), ~$45 a
+month per extra spoke, and the backlog items (Flow Logs, KMS keys, CloudWatch).
+
+**Keep it in check:** set an AWS Budget alert, and destroy when you're done. A deploy left waiting
+for approval builds nothing and costs nothing.
+
+---
+
 ## Reviewer's guide (15 minutes)
 
 Read these in order. Each step says what to look at and what it proves.
@@ -94,6 +113,18 @@ Every check passing on a pull request, including Trivy's code scanning gate:
 The pipeline catching a real mistake on its first run (an unused variable), with the plan skipped:
 
 ![First run: TFLint fails, Plan skipped](images/pr-checks-tflint-catch.png)
+
+After a merge, the deploy plans with the read-only role, then waits for a reviewer to approve `production`. Nothing is built until then:
+
+![Deploy network: Plan passed, Apply waiting for review](images/deploy-waiting-approval.png)
+
+The approval is recorded with a comment in the run's history:
+
+![Review pending deployments: production approved with a comment](images/review-deployment-approval.png)
+
+After approval, the pipeline builds the whole network across three accounts in about 7 minutes:
+
+![Deploy network: Plan and Apply both passed](images/deploy-success.png)
 
 ### Security controls and where to find them
 
@@ -195,3 +226,7 @@ blackhole is what keeps the environments apart.
 
 **Tear down** (NAT gateway and attachments cost money by the hour): run the **Destroy network**
 workflow, or destroy by hand in reverse: 6 → prod → dev → 4. Leave layers 1-3 in place.
+
+Destroy is guarded twice: type `destroy` to start it, then approve `production`:
+
+![Destroy network: type destroy to confirm](images/destroy-confirm.png)

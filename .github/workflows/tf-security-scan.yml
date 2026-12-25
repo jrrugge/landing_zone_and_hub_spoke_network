@@ -33,3 +33,4 @@ jobs:
         uses: github/codeql-action/upload-sarif@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
         with:
           sarif_file: trivy-results.sarif
+          category: trivy # same name as the PR scan, so PR results can be compared with main's

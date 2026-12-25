@@ -1,0 +1,35 @@
+# Scans main for security misconfigurations: on every push and once a week.
+# Gives main its own results in the Security tab, which the ruleset compares PRs against.
+
+name: Security scan
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    name: Trivy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # lets results appear in the Security tab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Scan Terraform
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          scan-type: config
+          format: sarif
+          output: trivy-results.sarif
+          exit-code: "0" # report to the Security tab; the ruleset decides what blocks
+      - name: Upload results to the Security tab
+        uses: github/codeql-action/upload-sarif@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
+        with:
+          sarif_file: trivy-results.sarif

@@ -1,0 +1,50 @@
+#Run by hand from the Actions tab. Tears down the network in reverse order.
+#Type "destroy" to confirm, then approve the production environment.
+
+name: Destroy network
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "destroy" to confirm'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-network
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-west-2
+  TF_IN_AUTOMATION: "true"
+  LAYERS: "6-tgw-routing 5-environments/prod 5-environments/dev 4-network" # exact reverse of deploy
+
+jobs:
+  destroy:
+    name: Destroy
+    if: github.event.inputs.confirm == 'destroy'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Destroy each network layer, in reverse order
+        run: |
+          for layer in ${LAYERS}; do
+            echo "=== ${layer}"
+            terraform -chdir="${layer}" init -input=false
+            terraform -chdir="${layer}" destroy -input=false -auto-approve
+          done

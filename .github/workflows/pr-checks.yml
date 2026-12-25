@@ -1,0 +1,120 @@
+# Runs on every pull request to main.
+# Security scans and code checks first, then a read-only plan of each network layer.
+
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: eu-west-2
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  # 1. Secrets: scan the code and the full git history
+  gitleaks:
+    name: Gitleaks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # lets Gitleaks comment on the PR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history, not just the latest commit
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # 2. Misconfigurations: scan the Terraform for security issues
+  trivy:
+    name: Trivy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # lets results appear in the Security tab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Scan Terraform
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          scan-type: config
+          severity: HIGH,CRITICAL
+          format: sarif
+          output: trivy-results.sarif
+          exit-code: "0" # report only for now; set to "1" to block the PR
+      - name: Upload results to the Security tab
+        uses: github/codeql-action/upload-sarif@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
+        with:
+          sarif_file: trivy-results.sarif
+
+  # 3. Code quality: format, syntax and lint on every layer
+  lint:
+    name: Format, validate and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      - name: Validate and lint each layer
+        run: |
+          failed=""   # layers with problems
+          for layer in 1-bootstrap 2-organization 3-iam 4-network 5-environments/dev 5-environments/prod 6-tgw-routing; do
+            echo "=== ${layer}"
+            terraform -chdir="${layer}" init -backend=false -input=false
+            terraform -chdir="${layer}" validate || failed="${failed} ${layer}"
+            tflint --chdir="${layer}" || failed="${failed} ${layer}"
+          done
+
+          # Checks change nothing, so scan every layer, then report all problems at once
+          if [ -n "${failed}" ]; then
+            echo "Problems found in:${failed}"
+            exit 1
+          fi
+
+  # 4. Plan: show what would change, using the read-only role
+  plan:
+    name: Plan
+    needs: [gitleaks, lint]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # needed to sign in to AWS with OIDC
+    env:
+      TF_VAR_member_role_name: TerraformPlanRole # read-only role in each account
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Plan each network layer, in order
+        run: |
+          set -o pipefail
+          for layer in 4-network 5-environments/dev 5-environments/prod 6-tgw-routing; do
+            echo "=== ${layer}"
+            terraform -chdir="${layer}" init -input=false
+            terraform -chdir="${layer}" plan -input=false -no-color | tee plan.txt
+            {
+              echo "<details><summary>Plan: ${layer}</summary>"
+              echo ""
+              echo '```'
+              cat plan.txt
+              echo '```'
+              echo "</details>"
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
